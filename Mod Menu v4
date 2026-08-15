@@ -1,0 +1,1567 @@
+--==================================================
+-- STRN HUB
+-- FULL VERSION
+-- Password Verification
+-- Wall Hack
+-- Speed 5 Levels
+-- Infinite Jump
+-- Adaptive Night Vision
+-- Player List
+-- Spectator Player
+-- Teleport to Player
+-- Responsive + Scrollable UI
+-- STRN Draggable Open Icon
+--==================================================
+
+local Players = game:GetService("Players")
+local UserInputService = game:GetService("UserInputService")
+local RunService = game:GetService("RunService")
+local Lighting = game:GetService("Lighting")
+
+local Player = Players.LocalPlayer
+local PlayerGui = Player:WaitForChild("PlayerGui")
+local Camera = workspace.CurrentCamera
+
+--==================================================
+-- PASSWORD
+--==================================================
+
+local CORRECT_PASSWORD = "STRN ADMIN"
+local verified = false
+
+--==================================================
+-- SETTINGS
+--==================================================
+
+local wallHack = false
+local infiniteJump = false
+local nightVision = false
+
+local wallHackConnection
+local jumpConnection
+local nightVisionConnection
+local spectatorConnection
+
+local speedLevels = {
+	{percent = 0, speed = 16},
+	{percent = 25, speed = 37},
+	{percent = 50, speed = 58},
+	{percent = 75, speed = 79},
+	{percent = 100, speed = 100}
+}
+
+local selectedSpeed = 1
+local spectatingPlayer = nil
+
+--==================================================
+-- COLORS
+--==================================================
+
+local BG = Color3.fromRGB(20,20,25)
+local BUTTON = Color3.fromRGB(35,35,43)
+local BUTTON_HOVER = Color3.fromRGB(50,50,60)
+local ON_COLOR = Color3.fromRGB(70,180,255)
+local TEXT = Color3.fromRGB(235,235,240)
+local SUBTEXT = Color3.fromRGB(150,150,160)
+
+--==================================================
+-- CHARACTER
+--==================================================
+
+local function getCharacter()
+	return Player.Character or Player.CharacterAdded:Wait()
+end
+
+local function getHumanoid(character)
+	character = character or getCharacter()
+	return character:FindFirstChildOfClass("Humanoid")
+end
+
+local function getRoot(character)
+	if not character then
+		return nil
+	end
+
+	return character:FindFirstChild("HumanoidRootPart")
+end
+
+--==================================================
+-- REMOVE OLD GUI
+--==================================================
+
+local oldGui = PlayerGui:FindFirstChild("STRN HUB")
+
+if oldGui then
+	oldGui:Destroy()
+end
+
+--==================================================
+-- GUI
+--==================================================
+
+local gui = Instance.new("ScreenGui")
+gui.Name = "STRN HUB"
+gui.ResetOnSpawn = false
+gui.IgnoreGuiInset = true
+gui.ZIndexBehavior = Enum.ZIndexBehavior.Global
+gui.DisplayOrder = 999999
+gui.Parent = PlayerGui
+
+--==================================================
+-- RESPONSIVE SIZE
+--==================================================
+
+local viewport = Camera.ViewportSize
+
+local menuWidth = math.clamp(viewport.X * 0.82, 270, 330)
+local menuHeight = math.clamp(viewport.Y * 0.62, 360, 430)
+
+--==================================================
+-- MAIN FRAME
+--==================================================
+
+local frame = Instance.new("Frame")
+frame.Name = "Main"
+frame.Size = UDim2.fromOffset(menuWidth, menuHeight)
+frame.Position = UDim2.new(0, 20, 0.5, -menuHeight / 2)
+frame.BackgroundColor3 = BG
+frame.BorderSizePixel = 0
+frame.Active = true
+frame.ZIndex = 100
+frame.Parent = gui
+
+local frameCorner = Instance.new("UICorner")
+frameCorner.CornerRadius = UDim.new(0,15)
+frameCorner.Parent = frame
+
+local frameStroke = Instance.new("UIStroke")
+frameStroke.Color = Color3.fromRGB(80,80,90)
+frameStroke.Thickness = 1
+frameStroke.Parent = frame
+
+--==================================================
+-- TITLE
+--==================================================
+
+local title = Instance.new("TextLabel")
+title.Size = UDim2.new(1,-60,0,42)
+title.Position = UDim2.fromOffset(14,5)
+title.BackgroundTransparency = 1
+title.Text = "STRN HUB"
+title.TextColor3 = TEXT
+title.TextSize = 25
+title.Font = Enum.Font.GothamBold
+title.TextXAlignment = Enum.TextXAlignment.Left
+title.ZIndex = 110
+title.Parent = frame
+
+--==================================================
+-- CLOSE
+--==================================================
+
+local closeButton = Instance.new("TextButton")
+closeButton.Size = UDim2.fromOffset(32,32)
+closeButton.Position = UDim2.new(1,-42,0,10)
+closeButton.BackgroundColor3 = BUTTON
+closeButton.BorderSizePixel = 0
+closeButton.Text = "X"
+closeButton.TextColor3 = TEXT
+closeButton.TextSize = 16
+closeButton.Font = Enum.Font.GothamBold
+closeButton.AutoButtonColor = false
+closeButton.ZIndex = 120
+closeButton.Parent = frame
+
+local closeCorner = Instance.new("UICorner")
+closeCorner.CornerRadius = UDim.new(0,8)
+closeCorner.Parent = closeButton
+
+--==================================================
+-- TAB CREATOR
+--==================================================
+
+local function createTab(text,x,width)
+
+	local button = Instance.new("TextButton")
+	button.Size = UDim2.fromOffset(width or 70,38)
+	button.Position = UDim2.fromOffset(x,52)
+	button.BackgroundColor3 = BUTTON
+	button.BorderSizePixel = 0
+	button.Text = text
+	button.TextColor3 = TEXT
+	button.TextSize = 13
+	button.Font = Enum.Font.GothamBold
+	button.AutoButtonColor = false
+	button.ZIndex = 110
+	button.Parent = frame
+
+	local corner = Instance.new("UICorner")
+	corner.CornerRadius = UDim.new(0,9)
+	corner.Parent = button
+
+	return button
+end
+
+--==================================================
+-- TABS
+--==================================================
+
+local tabWidth = (menuWidth - 30) / 4
+
+local hackTab = createTab("Hack",10,tabWidth)
+local playerTab = createTab("Player",15 + tabWidth,tabWidth)
+local nightTab = createTab("Night",20 + tabWidth * 2,tabWidth)
+local infoTab = createTab("Info",25 + tabWidth * 3,tabWidth)
+
+--==================================================
+-- PAGE CREATOR
+--==================================================
+
+local function createPage(canvasHeight)
+
+	local page = Instance.new("ScrollingFrame")
+
+	page.Size = UDim2.new(1,-20,1,-105)
+	page.Position = UDim2.fromOffset(10,100)
+
+	page.BackgroundTransparency = 1
+	page.BorderSizePixel = 0
+
+	page.ScrollBarThickness = 5
+	page.ScrollBarImageTransparency = 0.2
+	page.ScrollBarImageColor3 =
+		Color3.fromRGB(100,100,110)
+
+	page.ScrollingDirection =
+		Enum.ScrollingDirection.Y
+
+	page.CanvasSize =
+		UDim2.new(0,0,0,canvasHeight)
+
+	page.Active = true
+	page.ZIndex = 105
+	page.Parent = frame
+
+	return page
+end
+
+local hackPage = createPage(390)
+local playerPage = createPage(500)
+local nightPage = createPage(180)
+local infoPage = createPage(320)
+
+nightPage.Visible = false
+infoPage.Visible = false
+playerPage.Visible = false
+
+--==================================================
+-- BUTTON CREATOR
+--==================================================
+
+local function createButton(parent,text,y,width)
+
+	local button = Instance.new("TextButton")
+
+	button.Size = UDim2.new(1,-10,0,45)
+	button.Position = UDim2.fromOffset(5,y)
+
+	if width then
+		button.Size = UDim2.fromOffset(width,45)
+	end
+
+	button.BackgroundColor3 = BUTTON
+	button.BorderSizePixel = 0
+	button.Text = text
+	button.TextColor3 = TEXT
+	button.TextSize = 14
+	button.Font = Enum.Font.GothamMedium
+	button.AutoButtonColor = false
+	button.ZIndex = 115
+	button.Parent = parent
+
+	local corner = Instance.new("UICorner")
+	corner.CornerRadius = UDim.new(0,10)
+	corner.Parent = button
+
+	button.MouseEnter:Connect(function()
+		if button.BackgroundColor3 ~= ON_COLOR then
+			button.BackgroundColor3 = BUTTON_HOVER
+		end
+	end)
+
+	button.MouseLeave:Connect(function()
+		if button.BackgroundColor3 ~= ON_COLOR then
+			button.BackgroundColor3 = BUTTON
+		end
+	end)
+
+	return button
+end
+
+--==================================================
+-- HACK PAGE
+--==================================================
+
+local movementLabel = Instance.new("TextLabel")
+movementLabel.Size = UDim2.new(1,-10,0,25)
+movementLabel.Position = UDim2.fromOffset(5,0)
+movementLabel.BackgroundTransparency = 1
+movementLabel.Text = "Movement"
+movementLabel.TextColor3 = SUBTEXT
+movementLabel.TextSize = 13
+movementLabel.Font = Enum.Font.Gotham
+movementLabel.TextXAlignment = Enum.TextXAlignment.Left
+movementLabel.ZIndex = 115
+movementLabel.Parent = hackPage
+
+--==================================================
+-- WALL HACK
+--==================================================
+
+local wallHackButton =
+	createButton(hackPage,"Wall Hack        OFF",30)
+
+local function setWallHack(state)
+
+	wallHack = state
+
+	if wallHackConnection then
+		wallHackConnection:Disconnect()
+		wallHackConnection = nil
+	end
+
+	local character = Player.Character
+
+	if not state then
+
+		if character then
+			for _,part in ipairs(character:GetDescendants()) do
+				if part:IsA("BasePart") then
+					part.CanCollide = true
+				end
+			end
+		end
+
+		return
+	end
+
+	wallHackConnection =
+		RunService.Stepped:Connect(function()
+
+			local currentCharacter = Player.Character
+
+			if not currentCharacter then
+				return
+			end
+
+			for _,part in ipairs(currentCharacter:GetDescendants()) do
+				if part:IsA("BasePart") then
+					part.CanCollide = false
+				end
+			end
+
+		end)
+end
+
+wallHackButton.MouseButton1Click:Connect(function()
+
+	setWallHack(not wallHack)
+
+	if wallHack then
+		wallHackButton.Text = "Wall Hack        ON"
+		wallHackButton.BackgroundColor3 = ON_COLOR
+	else
+		wallHackButton.Text = "Wall Hack        OFF"
+		wallHackButton.BackgroundColor3 = BUTTON
+	end
+
+end)
+
+--==================================================
+-- SPEED
+--==================================================
+
+local speedLabel = Instance.new("TextLabel")
+speedLabel.Size = UDim2.new(1,-10,0,25)
+speedLabel.Position = UDim2.fromOffset(5,85)
+speedLabel.BackgroundTransparency = 1
+speedLabel.Text = "Speed • Normal • 0%"
+speedLabel.TextColor3 = TEXT
+speedLabel.TextSize = 15
+speedLabel.Font = Enum.Font.GothamMedium
+speedLabel.TextXAlignment = Enum.TextXAlignment.Left
+speedLabel.ZIndex = 115
+speedLabel.Parent = hackPage
+
+local slider = Instance.new("Frame")
+slider.Size = UDim2.new(1,-10,0,35)
+slider.Position = UDim2.fromOffset(5,112)
+slider.BackgroundColor3 = BUTTON
+slider.BorderSizePixel = 0
+slider.ZIndex = 115
+slider.Parent = hackPage
+
+local sliderCorner = Instance.new("UICorner")
+sliderCorner.CornerRadius = UDim.new(0,10)
+sliderCorner.Parent = slider
+
+local bar = Instance.new("Frame")
+bar.Size = UDim2.new(1,-30,0,5)
+bar.Position = UDim2.new(0,15,0.5,-2)
+bar.BackgroundColor3 = Color3.fromRGB(90,90,100)
+bar.BorderSizePixel = 0
+bar.ZIndex = 116
+bar.Parent = slider
+
+local barCorner = Instance.new("UICorner")
+barCorner.CornerRadius = UDim.new(1,0)
+barCorner.Parent = bar
+
+local knob = Instance.new("TextButton")
+knob.Size = UDim2.fromOffset(18,18)
+knob.AnchorPoint = Vector2.new(0.5,0.5)
+knob.BackgroundColor3 = Color3.fromRGB(255,255,255)
+knob.BorderSizePixel = 0
+knob.Text = ""
+knob.AutoButtonColor = false
+knob.ZIndex = 118
+knob.Parent = slider
+
+local knobCorner = Instance.new("UICorner")
+knobCorner.CornerRadius = UDim.new(1,0)
+knobCorner.Parent = knob
+
+local function setSpeed(index)
+
+	index = math.clamp(
+		math.floor(index + 0.5),
+		1,
+		#speedLevels
+	)
+
+	selectedSpeed = index
+
+	local data = speedLevels[index]
+
+	local humanoid = getHumanoid()
+
+	if humanoid then
+		humanoid.WalkSpeed = data.speed
+	end
+
+	local barWidth = bar.AbsoluteSize.X
+	local x = barWidth * (data.percent / 100)
+
+	x = math.clamp(x,0,barWidth)
+
+	knob.Position =
+		UDim2.new(
+			0,
+			15 + x,
+			0.5,
+			0
+		)
+
+	if data.percent == 0 then
+		speedLabel.Text = "Speed • Normal • 0%"
+	else
+		speedLabel.Text = "Speed • "..data.percent.."%"
+	end
+end
+
+local function selectSpeed(input)
+
+	local width = bar.AbsoluteSize.X
+
+	if width <= 0 then
+		return
+	end
+
+	local x =
+		input.Position.X -
+		bar.AbsolutePosition.X
+
+	x = math.clamp(x,0,width)
+
+	local percent =
+		(x / width) * 100
+
+	local closest = 1
+	local distance = math.huge
+
+	for i,data in ipairs(speedLevels) do
+
+		local d =
+			math.abs(
+				percent -
+				data.percent
+			)
+
+		if d < distance then
+			distance = d
+			closest = i
+		end
+
+	end
+
+	setSpeed(closest)
+end
+
+slider.InputBegan:Connect(function(input)
+
+	if input.UserInputType == Enum.UserInputType.MouseButton1
+		or input.UserInputType == Enum.UserInputType.Touch then
+
+		selectSpeed(input)
+
+	end
+
+end)
+
+knob.InputBegan:Connect(function(input)
+
+	if input.UserInputType == Enum.UserInputType.MouseButton1
+		or input.UserInputType == Enum.UserInputType.Touch then
+
+		selectSpeed(input)
+
+	end
+
+end)
+
+--==================================================
+-- INFINITE JUMP
+--==================================================
+
+local jumpButton =
+	createButton(
+		hackPage,
+		"Infinite Jump  OFF",
+		165
+	)
+
+local function setInfiniteJump(state)
+
+	infiniteJump = state
+
+	if jumpConnection then
+		jumpConnection:Disconnect()
+		jumpConnection = nil
+	end
+
+	if state then
+
+		jumpConnection =
+			UserInputService.JumpRequest:Connect(function()
+
+				local humanoid = getHumanoid()
+
+				if humanoid then
+					humanoid:ChangeState(
+						Enum.HumanoidStateType.Jumping
+					)
+				end
+
+			end)
+
+	end
+end
+
+jumpButton.MouseButton1Click:Connect(function()
+
+	setInfiniteJump(not infiniteJump)
+
+	if infiniteJump then
+		jumpButton.Text = "Infinite Jump  ON"
+		jumpButton.BackgroundColor3 = ON_COLOR
+	else
+		jumpButton.Text = "Infinite Jump  OFF"
+		jumpButton.BackgroundColor3 = BUTTON
+	end
+
+end)
+
+--==================================================
+-- PLAYER PAGE
+--==================================================
+
+local playerTitle = Instance.new("TextLabel")
+playerTitle.Size = UDim2.new(1,-100,0,30)
+playerTitle.Position = UDim2.fromOffset(5,0)
+playerTitle.BackgroundTransparency = 1
+playerTitle.Text = "Players"
+playerTitle.TextColor3 = TEXT
+playerTitle.TextSize = 18
+playerTitle.Font = Enum.Font.GothamBold
+playerTitle.TextXAlignment = Enum.TextXAlignment.Left
+playerTitle.ZIndex = 115
+playerTitle.Parent = playerPage
+
+--==================================================
+-- REFRESH BUTTON
+--==================================================
+
+local refreshButton = Instance.new("TextButton")
+refreshButton.Size = UDim2.fromOffset(85,32)
+refreshButton.Position = UDim2.new(1,-90,0,0)
+refreshButton.BackgroundColor3 = BUTTON
+refreshButton.BorderSizePixel = 0
+refreshButton.Text = "Refresh"
+refreshButton.TextColor3 = TEXT
+refreshButton.TextSize = 13
+refreshButton.Font = Enum.Font.GothamBold
+refreshButton.AutoButtonColor = false
+refreshButton.ZIndex = 120
+refreshButton.Parent = playerPage
+
+local refreshCorner = Instance.new("UICorner")
+refreshCorner.CornerRadius = UDim.new(0,8)
+refreshCorner.Parent = refreshButton
+
+--==================================================
+-- PLAYER LIST CONTAINER
+--==================================================
+
+local playerList = Instance.new("Frame")
+playerList.Size = UDim2.new(1,-10,0,0)
+playerList.Position = UDim2.fromOffset(5,45)
+playerList.BackgroundTransparency = 1
+playerList.ZIndex = 115
+playerList.Parent = playerPage
+
+local playerLayout = Instance.new("UIListLayout")
+playerLayout.Padding = UDim.new(0,7)
+playerLayout.SortOrder = Enum.SortOrder.Name
+playerLayout.Parent = playerList
+
+--==================================================
+-- STOP SPECTATE
+--==================================================
+
+local stopSpectateButton =
+	createButton(
+		playerPage,
+		"Stop Spectating",
+		0,
+		120
+	)
+
+stopSpectateButton.Position =
+	UDim2.new(1,-125,0,45)
+
+stopSpectateButton.Visible = false
+
+--==================================================
+-- SPECTATOR
+--==================================================
+
+local function stopSpectating()
+
+	spectatingPlayer = nil
+
+	if spectatorConnection then
+		spectatorConnection:Disconnect()
+		spectatorConnection = nil
+	end
+
+	Camera.CameraType = Enum.CameraType.Custom
+
+	local humanoid = getHumanoid()
+
+	if humanoid then
+		Camera.CameraSubject = humanoid
+	end
+
+	stopSpectateButton.Visible = false
+end
+
+local function spectatePlayer(target)
+
+	if not target or target == Player then
+		return
+	end
+
+	local character = target.Character
+	local humanoid = getHumanoid(character)
+
+	if not character or not humanoid then
+		return
+	end
+
+	spectatingPlayer = target
+
+	Camera.CameraType = Enum.CameraType.Custom
+	Camera.CameraSubject = humanoid
+
+	stopSpectateButton.Visible = true
+
+	if spectatorConnection then
+		spectatorConnection:Disconnect()
+	end
+
+	spectatorConnection =
+		RunService.RenderStepped:Connect(function()
+
+			if not spectatingPlayer then
+				return
+			end
+
+			local currentCharacter =
+				spectatingPlayer.Character
+
+			local currentHumanoid =
+				getHumanoid(currentCharacter)
+
+			if currentHumanoid then
+
+				if Camera.CameraSubject ~= currentHumanoid then
+					Camera.CameraSubject = currentHumanoid
+				end
+
+			else
+				stopSpectating()
+			end
+
+		end)
+end
+
+stopSpectateButton.MouseButton1Click:Connect(
+	stopSpectating
+)
+
+--==================================================
+-- TELEPORT
+--==================================================
+
+local function teleportToPlayer(target)
+
+	if not target or target == Player then
+		return false,"Tidak bisa teleport ke diri sendiri."
+	end
+
+	local targetCharacter = target.Character
+	local targetRoot = getRoot(targetCharacter)
+
+	local character = Player.Character
+	local root = getRoot(character)
+
+	if not targetRoot or not root then
+		return false,"Character belum siap."
+	end
+
+	root.CFrame =
+		targetRoot.CFrame *
+		CFrame.new(0,0,3)
+
+	return true,"Teleported ke "..target.Name
+end
+
+--==================================================
+-- PLAYER ROW
+--==================================================
+
+local function createPlayerRow(target)
+
+	local row = Instance.new("Frame")
+
+	row.Name = target.Name
+	row.Size = UDim2.new(1,0,0,48)
+	row.BackgroundColor3 = BUTTON
+	row.BorderSizePixel = 0
+	row.ZIndex = 116
+	row.Parent = playerList
+
+	local corner = Instance.new("UICorner")
+	corner.CornerRadius = UDim.new(0,9)
+	corner.Parent = row
+
+	local nameLabel = Instance.new("TextLabel")
+
+	nameLabel.Size =
+		UDim2.new(1,-125,1,0)
+
+	nameLabel.Position =
+		UDim2.fromOffset(10,0)
+
+	nameLabel.BackgroundTransparency = 1
+
+	nameLabel.Text =
+		target.DisplayName ..
+		"  @" ..
+		target.Name
+
+	nameLabel.TextColor3 = TEXT
+	nameLabel.TextSize = 12
+	nameLabel.Font = Enum.Font.GothamMedium
+	nameLabel.TextXAlignment = Enum.TextXAlignment.Left
+	nameLabel.TextTruncate = Enum.TextTruncate.AtEnd
+	nameLabel.ZIndex = 117
+	nameLabel.Parent = row
+
+	local spectButton = Instance.new("TextButton")
+
+	spectButton.Size =
+		UDim2.fromOffset(50,34)
+
+	spectButton.Position =
+		UDim2.new(1,-110,0.5,-17)
+
+	spectButton.BackgroundColor3 = BUTTON_HOVER
+	spectButton.BorderSizePixel = 0
+	spectButton.Text = "SPECT"
+	spectButton.TextColor3 = TEXT
+	spectButton.TextSize = 11
+	spectButton.Font = Enum.Font.GothamBold
+	spectButton.AutoButtonColor = false
+	spectButton.ZIndex = 118
+	spectButton.Parent = row
+
+	local spectCorner = Instance.new("UICorner")
+	spectCorner.CornerRadius = UDim.new(0,8)
+	spectCorner.Parent = spectButton
+
+	local tpButton = Instance.new("TextButton")
+
+	tpButton.Size =
+		UDim2.fromOffset(45,34)
+
+	tpButton.Position =
+		UDim2.new(1,-55,0.5,-17)
+
+	tpButton.BackgroundColor3 = ON_COLOR
+	tpButton.BorderSizePixel = 0
+	tpButton.Text = "TP"
+	tpButton.TextColor3 = TEXT
+	tpButton.TextSize = 12
+	tpButton.Font = Enum.Font.GothamBold
+	tpButton.AutoButtonColor = false
+	tpButton.ZIndex = 118
+	tpButton.Parent = row
+
+	local tpCorner = Instance.new("UICorner")
+	tpCorner.CornerRadius = UDim.new(0,8)
+	tpCorner.Parent = tpButton
+
+	spectButton.MouseButton1Click:Connect(function()
+
+		if spectatingPlayer == target then
+			stopSpectating()
+			return
+		end
+
+		spectatePlayer(target)
+
+	end)
+
+	tpButton.MouseButton1Click:Connect(function()
+
+		teleportToPlayer(target)
+
+	end)
+
+	return row
+end
+
+--==================================================
+-- REFRESH PLAYER LIST
+--==================================================
+
+local function refreshPlayerList()
+
+	for _,child in ipairs(playerList:GetChildren()) do
+
+		if child:IsA("Frame") then
+			child:Destroy()
+		end
+
+	end
+
+	local playerCount = 0
+
+	for _,target in ipairs(Players:GetPlayers()) do
+
+		if target ~= Player then
+
+			createPlayerRow(target)
+			playerCount += 1
+
+		end
+
+	end
+
+	if playerCount == 0 then
+
+		local emptyLabel = Instance.new("TextLabel")
+
+		emptyLabel.Size =
+			UDim2.new(1,0,0,40)
+
+		emptyLabel.BackgroundTransparency = 1
+		emptyLabel.Text = "Tidak ada player lain di server."
+		emptyLabel.TextColor3 = SUBTEXT
+		emptyLabel.TextSize = 13
+		emptyLabel.Font = Enum.Font.Gotham
+		emptyLabel.ZIndex = 116
+		emptyLabel.Parent = playerList
+
+	end
+
+	task.wait()
+
+	local contentHeight =
+		math.max(
+			playerLayout.AbsoluteContentSize.Y,
+			50
+		)
+
+	playerList.Size =
+		UDim2.new(
+			1,-10,
+			0,
+			contentHeight
+		)
+
+	playerPage.CanvasSize =
+		UDim2.new(
+			0,
+			0,
+			0,
+			math.max(
+				contentHeight + 60,
+				130
+			)
+		)
+
+end
+
+refreshButton.MouseButton1Click:Connect(
+	refreshPlayerList
+)
+
+--==================================================
+-- AUTO PLAYER UPDATE
+--==================================================
+
+Players.PlayerAdded:Connect(function()
+	task.wait(0.5)
+	refreshPlayerList()
+end)
+
+Players.PlayerRemoving:Connect(function(target)
+
+	if spectatingPlayer == target then
+		stopSpectating()
+	end
+
+	task.wait()
+	refreshPlayerList()
+
+end)
+
+--==================================================
+-- NIGHT PAGE
+--==================================================
+
+local visualLabel = Instance.new("TextLabel")
+visualLabel.Size = UDim2.new(1,-10,0,25)
+visualLabel.Position = UDim2.fromOffset(5,0)
+visualLabel.BackgroundTransparency = 1
+visualLabel.Text = "Adaptive Visual"
+visualLabel.TextColor3 = SUBTEXT
+visualLabel.TextSize = 13
+visualLabel.Font = Enum.Font.Gotham
+visualLabel.TextXAlignment = Enum.TextXAlignment.Left
+visualLabel.ZIndex = 115
+visualLabel.Parent = nightPage
+
+local nightButton =
+	createButton(
+		nightPage,
+		"Night Vision     OFF",
+		35
+	)
+
+--==================================================
+-- ADAPTIVE NIGHT VISION
+--==================================================
+
+local nightEffect =
+	Instance.new("ColorCorrectionEffect")
+
+nightEffect.Name =
+	"STRN_AdaptiveNightVision"
+
+nightEffect.Enabled = false
+nightEffect.Brightness = 0
+nightEffect.Contrast = 0
+nightEffect.Saturation = 0
+nightEffect.TintColor =
+	Color3.fromRGB(255,255,255)
+
+nightEffect.Parent = Lighting
+
+local MIN_BRIGHTNESS = 0
+local MAX_BRIGHTNESS = 0.75
+
+local MIN_CONTRAST = 0
+local MAX_CONTRAST = 0.10
+
+local function updateNightVision()
+
+	if not nightVision then
+		return
+	end
+
+	local brightness =
+		math.clamp(
+			Lighting.Brightness,
+			0,
+			5
+		)
+
+	local exposure =
+		Lighting.ExposureCompensation
+
+	local darkness =
+		1 -
+		math.clamp(
+			(brightness + exposure + 1) / 6,
+			0,
+			1
+		)
+
+	darkness =
+		math.clamp(
+			darkness,
+			0,
+			1
+		)
+
+	nightEffect.Brightness =
+		MIN_BRIGHTNESS +
+		(
+			(MAX_BRIGHTNESS -
+			MIN_BRIGHTNESS)
+			* darkness
+		)
+
+	nightEffect.Contrast =
+		MIN_CONTRAST +
+		(
+			(MAX_CONTRAST -
+			MIN_CONTRAST)
+			* darkness
+		)
+
+end
+
+local function setNightVision(state)
+
+	nightVision = state
+
+	if nightVisionConnection then
+		nightVisionConnection:Disconnect()
+		nightVisionConnection = nil
+	end
+
+	if state then
+
+		nightEffect.Enabled = true
+
+		updateNightVision()
+
+		nightVisionConnection =
+			RunService.RenderStepped:Connect(
+				updateNightVision
+			)
+
+	else
+
+		nightEffect.Enabled = false
+		nightEffect.Brightness = 0
+		nightEffect.Contrast = 0
+
+	end
+end
+
+nightButton.MouseButton1Click:Connect(function()
+
+	setNightVision(not nightVision)
+
+	if nightVision then
+
+		nightButton.Text =
+			"Night Vision     ON"
+
+		nightButton.BackgroundColor3 =
+			ON_COLOR
+
+	else
+
+		nightButton.Text =
+			"Night Vision     OFF"
+
+		nightButton.BackgroundColor3 =
+			BUTTON
+
+	end
+
+end)
+
+--==================================================
+-- INFO
+--==================================================
+
+local infoLabel = Instance.new("TextLabel")
+infoLabel.Size = UDim2.new(1,-10,0,30)
+infoLabel.Position = UDim2.fromOffset(5,0)
+infoLabel.BackgroundTransparency = 1
+infoLabel.Text = "STRN HUB"
+infoLabel.TextColor3 = TEXT
+infoLabel.TextSize = 20
+infoLabel.Font = Enum.Font.GothamBold
+infoLabel.TextXAlignment = Enum.TextXAlignment.Left
+infoLabel.ZIndex = 115
+infoLabel.Parent = infoPage
+
+local infoText = Instance.new("TextLabel")
+infoText.Size = UDim2.new(1,-10,0,280)
+infoText.Position = UDim2.fromOffset(5,40)
+infoText.BackgroundTransparency = 1
+
+infoText.Text =
+	"STRN HUB\n\n" ..
+	"Movement\n" ..
+	"• Wall Hack\n" ..
+	"• Infinite Jump\n" ..
+	"• Speed 0 / 25 / 50 / 75 / 100%\n\n" ..
+	"Player\n" ..
+	"• Player List\n" ..
+	"• Spectator Player\n" ..
+	"• Teleport to Player\n" ..
+	"• Refresh Player List\n\n" ..
+	"Visual\n" ..
+	"• Adaptive Night Vision\n\n" ..
+	"Verification Enabled"
+
+infoText.TextColor3 = SUBTEXT
+infoText.TextSize = 14
+infoText.Font = Enum.Font.Gotham
+infoText.TextXAlignment = Enum.TextXAlignment.Left
+infoText.TextYAlignment = Enum.TextYAlignment.Top
+infoText.ZIndex = 115
+infoText.Parent = infoPage
+
+--==================================================
+-- TAB SYSTEM
+--==================================================
+
+local function showPage(page,tab)
+
+	hackPage.Visible = false
+	playerPage.Visible = false
+	nightPage.Visible = false
+	infoPage.Visible = false
+
+	hackTab.BackgroundColor3 = BUTTON
+	playerTab.BackgroundColor3 = BUTTON
+	nightTab.BackgroundColor3 = BUTTON
+	infoTab.BackgroundColor3 = BUTTON
+
+	page.CanvasPosition = Vector2.new(0,0)
+
+	page.Visible = true
+	tab.BackgroundColor3 = ON_COLOR
+
+end
+
+hackTab.MouseButton1Click:Connect(function()
+	showPage(hackPage,hackTab)
+end)
+
+playerTab.MouseButton1Click:Connect(function()
+	showPage(playerPage,playerTab)
+	refreshPlayerList()
+end)
+
+nightTab.MouseButton1Click:Connect(function()
+	showPage(nightPage,nightTab)
+end)
+
+infoTab.MouseButton1Click:Connect(function()
+	showPage(infoPage,infoTab)
+end)
+
+--==================================================
+-- OPEN BUTTON / STRN LOGO
+--==================================================
+
+local openButton = Instance.new("TextButton")
+
+openButton.Name = "OpenButton"
+
+openButton.Size =
+	UDim2.fromOffset(60,60)
+
+openButton.Position =
+	UDim2.new(0,25,0.5,-30)
+
+openButton.BackgroundColor3 = BG
+openButton.BorderSizePixel = 0
+
+-- LOGO STRN
+openButton.Text = "STRN"
+openButton.TextColor3 = TEXT
+openButton.TextSize = 14
+openButton.Font = Enum.Font.GothamBold
+
+openButton.AutoButtonColor = false
+openButton.Visible = false
+openButton.Active = true
+openButton.ZIndex = 1000
+openButton.Parent = gui
+
+local openCorner = Instance.new("UICorner")
+openCorner.CornerRadius = UDim.new(1,0)
+openCorner.Parent = openButton
+
+local openStroke = Instance.new("UIStroke")
+openStroke.Color = Color3.fromRGB(80,80,90)
+openStroke.Thickness = 1
+openStroke.Parent = openButton
+
+--==================================================
+-- DRAG STRN LOGO
+--==================================================
+
+local dragging = false
+local dragStart = nil
+local startPosition = nil
+local moved = false
+
+openButton.InputBegan:Connect(function(input)
+
+	if input.UserInputType == Enum.UserInputType.MouseButton1
+		or input.UserInputType == Enum.UserInputType.Touch then
+
+		dragging = true
+		moved = false
+
+		dragStart = input.Position
+		startPosition = openButton.Position
+
+		input.Changed:Connect(function()
+
+			if input.UserInputState == Enum.UserInputState.End then
+				dragging = false
+			end
+
+		end)
+
+	end
+
+end)
+
+UserInputService.InputChanged:Connect(function(input)
+
+	if not dragging then
+		return
+	end
+
+	if input.UserInputType ~= Enum.UserInputType.MouseMovement
+		and input.UserInputType ~= Enum.UserInputType.Touch then
+		return
+	end
+
+	local delta =
+		input.Position - dragStart
+
+	if math.abs(delta.X) > 5
+		or math.abs(delta.Y) > 5 then
+		moved = true
+	end
+
+	openButton.Position =
+		UDim2.new(
+			startPosition.X.Scale,
+			startPosition.X.Offset + delta.X,
+			startPosition.Y.Scale,
+			startPosition.Y.Offset + delta.Y
+		)
+
+end)
+
+--==================================================
+-- OPEN / CLOSE
+--==================================================
+
+closeButton.MouseButton1Click:Connect(function()
+
+	frame.Visible = false
+	openButton.Visible = true
+
+end)
+
+openButton.MouseButton1Click:Connect(function()
+
+	if moved then
+		moved = false
+		return
+	end
+
+	frame.Visible = true
+	openButton.Visible = false
+
+end)
+
+--==================================================
+-- PASSWORD UI
+--==================================================
+
+local verification = Instance.new("Frame")
+
+verification.Name = "Verification"
+
+local verifyWidth =
+	math.clamp(viewport.X * 0.82,270,330)
+
+verification.Size =
+	UDim2.fromOffset(
+		verifyWidth,
+		190
+	)
+
+verification.Position =
+	UDim2.new(
+		0,
+		20,
+		0.5,
+		-95
+	)
+
+verification.BackgroundColor3 = BG
+verification.BorderSizePixel = 0
+verification.ZIndex = 500
+verification.Parent = gui
+
+local verificationCorner = Instance.new("UICorner")
+verificationCorner.CornerRadius = UDim.new(0,15)
+verificationCorner.Parent = verification
+
+local verificationStroke = Instance.new("UIStroke")
+verificationStroke.Color = Color3.fromRGB(80,80,90)
+verificationStroke.Thickness = 1
+verificationStroke.Parent = verification
+
+local verificationTitle = Instance.new("TextLabel")
+verificationTitle.Size = UDim2.new(1,-20,0,35)
+verificationTitle.Position = UDim2.fromOffset(10,12)
+verificationTitle.BackgroundTransparency = 1
+verificationTitle.Text = "STRN HUB"
+verificationTitle.TextColor3 = TEXT
+verificationTitle.TextSize = 22
+verificationTitle.Font = Enum.Font.GothamBold
+verificationTitle.ZIndex = 510
+verificationTitle.Parent = verification
+
+local verificationSubtitle = Instance.new("TextLabel")
+verificationSubtitle.Size = UDim2.new(1,-20,0,25)
+verificationSubtitle.Position = UDim2.fromOffset(10,45)
+verificationSubtitle.BackgroundTransparency = 1
+verificationSubtitle.Text = "Enter password to continue"
+verificationSubtitle.TextColor3 = SUBTEXT
+verificationSubtitle.TextSize = 13
+verificationSubtitle.Font = Enum.Font.Gotham
+verificationSubtitle.ZIndex = 510
+verificationSubtitle.Parent = verification
+
+local passwordBox = Instance.new("TextBox")
+passwordBox.Size = UDim2.new(1,-40,0,42)
+passwordBox.Position = UDim2.fromOffset(20,78)
+passwordBox.BackgroundColor3 = BUTTON
+passwordBox.BorderSizePixel = 0
+passwordBox.Text = ""
+passwordBox.PlaceholderText = "Password"
+passwordBox.PlaceholderColor3 = SUBTEXT
+passwordBox.TextColor3 = TEXT
+passwordBox.TextSize = 14
+passwordBox.Font = Enum.Font.Gotham
+passwordBox.ClearTextOnFocus = false
+passwordBox.ZIndex = 510
+passwordBox.Parent = verification
+
+local passwordPadding = Instance.new("UIPadding")
+passwordPadding.PaddingLeft = UDim.new(0,12)
+passwordPadding.Parent = passwordBox
+
+local passwordCorner = Instance.new("UICorner")
+passwordCorner.CornerRadius = UDim.new(0,9)
+passwordCorner.Parent = passwordBox
+
+local verifyButton = Instance.new("TextButton")
+verifyButton.Size = UDim2.new(1,-40,0,38)
+verifyButton.Position = UDim2.fromOffset(20,128)
+verifyButton.BackgroundColor3 = ON_COLOR
+verifyButton.BorderSizePixel = 0
+verifyButton.Text = "VERIFY"
+verifyButton.TextColor3 = TEXT
+verifyButton.TextSize = 14
+verifyButton.Font = Enum.Font.GothamBold
+verifyButton.AutoButtonColor = false
+verifyButton.ZIndex = 510
+verifyButton.Parent = verification
+
+local verifyCorner = Instance.new("UICorner")
+verifyCorner.CornerRadius = UDim.new(0,9)
+verifyCorner.Parent = verifyButton
+
+local statusLabel = Instance.new("TextLabel")
+statusLabel.Size = UDim2.new(1,-40,0,20)
+statusLabel.Position = UDim2.fromOffset(20,168)
+statusLabel.BackgroundTransparency = 1
+statusLabel.Text = ""
+statusLabel.TextColor3 = Color3.fromRGB(255,100,100)
+statusLabel.TextSize = 12
+statusLabel.Font = Enum.Font.Gotham
+statusLabel.ZIndex = 510
+statusLabel.Parent = verification
+
+--==================================================
+-- VERIFY
+--==================================================
+
+local function verifyPassword()
+
+	if verified then
+		return
+	end
+
+	if passwordBox.Text == CORRECT_PASSWORD then
+
+		verified = true
+
+		statusLabel.Text = "Verified!"
+		statusLabel.TextColor3 =
+			Color3.fromRGB(100,255,150)
+
+		task.wait(0.25)
+
+		verification.Visible = false
+		frame.Visible = true
+
+	else
+
+		statusLabel.Text = "Wrong password"
+		statusLabel.TextColor3 =
+			Color3.fromRGB(255,100,100)
+
+		passwordBox.Text = ""
+
+	end
+
+end
+
+verifyButton.MouseButton1Click:Connect(
+	verifyPassword
+)
+
+passwordBox.FocusLost:Connect(
+	function(enterPressed)
+
+		if enterPressed then
+			verifyPassword()
+		end
+
+	end
+)
+
+--==================================================
+-- LOCK
+--==================================================
+
+frame.Visible = false
+openButton.Visible = false
+
+--==================================================
+-- INITIAL
+--==================================================
+
+setSpeed(1)
+showPage(hackPage,hackTab)
+
+task.defer(refreshPlayerList)
+
+--==================================================
+-- RESPAWN
+--==================================================
+
+Player.CharacterAdded:Connect(
+	function(character)
+
+		local humanoid =
+			character:WaitForChild("Humanoid")
+
+		humanoid.WalkSpeed =
+			speedLevels[selectedSpeed].speed
+
+		if wallHack then
+			task.wait(0.5)
+			setWallHack(true)
+		end
+
+		if spectatingPlayer then
+			task.wait(0.5)
+
+			local targetHumanoid =
+				getHumanoid(
+					spectatingPlayer.Character
+				)
+
+			if targetHumanoid then
+				Camera.CameraSubject =
+					targetHumanoid
+			end
+		end
+
+	end
+)
+
+--==================================================
+-- CLEANUP
+--==================================================
+
+gui.Destroying:Connect(function()
+
+	if wallHackConnection then
+		wallHackConnection:Disconnect()
+		wallHackConnection = nil
+	end
+
+	if jumpConnection then
+		jumpConnection:Disconnect()
+		jumpConnection = nil
+	end
+
+	if nightVisionConnection then
+		nightVisionConnection:Disconnect()
+		nightVisionConnection = nil
+	end
+
+	if spectatorConnection then
+		spectatorConnection:Disconnect()
+		spectatorConnection = nil
+	end
+
+	if nightEffect then
+		nightEffect:Destroy()
+	end
+
+	Camera.CameraType = Enum.CameraType.Custom
+
+	local humanoid = getHumanoid()
+
+	if humanoid then
+		Camera.CameraSubject = humanoid
+	end
+
+end)
